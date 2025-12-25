@@ -1,0 +1,76 @@
+{
+    "gamestate": {
+        "world_time_days": 5,
+        "world_time_hours": 0,
+        "weather": "Clear",
+        "quest_log": [],
+        "bestiary": {},
+        "reputation": {}
+    },
+    "player": {
+        "name": "SaveTest",
+        "race": "Elf",
+        "profession": "Mage",
+        "level": 1,
+        "attributes": {
+            "strength": 50,
+            "agility": 50,
+            "constitution": 50,
+            "intelligence": 99,
+            "intuition": 50,
+            "presence": 50,
+            "appearance": 50,
+            "quickness": 50,
+            "reasoning": 50,
+            "empathy": 50
+        },
+        "max_hp": 20,
+        "current_hp": 20,
+        "max_pp": 0,
+        "current_pp": 0,
+        "armor_type": 1,
+        "defensive_bonus": 0,
+        "skills": {},
+        "titles": [],
+        "learned_spell_lists": [],
+        "current_xp": 0,
+        "next_level_xp": 1000,
+        "development_points": 0,
+        "status_effects": [
+            {
+                "name": "Poison",
+                "duration": 5,
+                "magnitude": 10,
+                "description": "Nasty poison"
+            }
+        ],
+        "fate_points": 3,
+        "inventory": [
+            {
+                "name": "TestBlade",
+                "description": "A test sword",
+                "rarity": "Epic",
+                "value": 100,
+                "weight": 5,
+                "affixes": [],
+                "damage": 20,
+                "attack_type": "Melee",
+                "crit_range": 95,
+                "item_type": "weapon"
+            }
+        ],
+        "equipped_weapon": {
+            "name": "TestBlade",
+            "description": "A test sword",
+            "rarity": "Epic",
+            "value": 100,
+            "weight": 5,
+            "affixes": [],
+            "damage": 20,
+            "attack_type": "Melee",
+            "crit_range": 95,
+            "item_type": "weapon"
+        },
+        "equipped_armor": null
+    }
+}
