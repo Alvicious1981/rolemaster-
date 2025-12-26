@@ -7,17 +7,41 @@ class TileType(Enum):
     PLAINS = "Plains"
     FOREST = "Forest"
     MOUNTAIN = "Mountain"
+    DESERT = "Desert"
+    SNOW = "Snow"
+    SWAMP = "Swamp"
     CITY = "City"
     DUNGEON = "Dungeon"
+    RUINS = "Ruins"
+    TOWER = "Tower"
     WATER = "Water"
+    # Dungeon Specific
+    WALL = "Wall"
+    FLOOR = "Floor"
+    DOOR = "Door"
+    DOOR_LOCKED = "Locked Door"
+    CHEST = "Chest"
+    BOSS_LAIR = "Boss Lair"
 
 TERRAIN_DATA = {
-    TileType.PLAINS: {"cost": 1, "encounter_rate": 0.10},
-    TileType.FOREST: {"cost": 2, "encounter_rate": 0.30},
-    TileType.MOUNTAIN: {"cost": 3, "encounter_rate": 0.40},
+    TileType.PLAINS: {"cost": 1, "encounter_rate": 0.20},
+    TileType.FOREST: {"cost": 2, "encounter_rate": 0.50},
+    TileType.MOUNTAIN: {"cost": 3, "encounter_rate": 0.70},
+    TileType.DESERT: {"cost": 2, "encounter_rate": 0.60},
+    TileType.SNOW: {"cost": 3, "encounter_rate": 0.60},
+    TileType.SWAMP: {"cost": 4, "encounter_rate": 0.80},
     TileType.CITY: {"cost": 0, "encounter_rate": 0.0},
-    TileType.DUNGEON: {"cost": 1, "encounter_rate": 0.0}, # Logic handled by UI interact
-    TileType.WATER: {"cost": 99, "encounter_rate": 0.0}
+    TileType.DUNGEON: {"cost": 1, "encounter_rate": 0.0},
+    TileType.RUINS: {"cost": 2, "encounter_rate": 0.30},
+    TileType.TOWER: {"cost": 1, "encounter_rate": 0.0},
+    TileType.WATER: {"cost": 99, "encounter_rate": 0.0},
+    # Dungeon
+    TileType.WALL: {"cost": 99, "encounter_rate": 0.0},
+    TileType.FLOOR: {"cost": 1, "encounter_rate": 0.15},
+    TileType.DOOR: {"cost": 1, "encounter_rate": 0.0},
+    TileType.DOOR_LOCKED: {"cost": 99, "encounter_rate": 0.0}, # Impassable until opened
+    TileType.CHEST: {"cost": 1, "encounter_rate": 0.0},
+    TileType.BOSS_LAIR: {"cost": 1, "encounter_rate": 1.0}, # Always Trigger
 }
 
 @dataclass
@@ -26,6 +50,10 @@ class MapTile:
     is_revealed: bool = False
     has_enemy: bool = False
     description: str = ""
+    # Dungeon Props
+    is_locked: bool = False
+    key_required: str = None
+    loot_claimed: bool = False
 
     def get_icon(self) -> str:
         if not self.is_revealed:
@@ -35,9 +63,21 @@ class MapTile:
             TileType.PLAINS: "🟩",
             TileType.FOREST: "🌲",
             TileType.MOUNTAIN: "⛰️",
+            TileType.DESERT: "🌵",
+            TileType.SNOW: "❄️",
+            TileType.SWAMP: "🌫️",
             TileType.CITY: "🏰",
             TileType.DUNGEON: "💀",
-            TileType.WATER: "💧"
+            TileType.RUINS: "🏛️",
+            TileType.TOWER: "🗼",
+            TileType.WATER: "💧",
+            # Dungeon
+            TileType.WALL: "⬛",
+            TileType.FLOOR: "⬜",
+            TileType.DOOR: "🚪",
+            TileType.DOOR_LOCKED: "🔒",
+            TileType.CHEST: "📦",
+            TileType.BOSS_LAIR: "👹"
         }
         return icons.get(self.type, "❓")
 
@@ -49,29 +89,66 @@ class WorldMap:
         self.generate()
 
     def generate(self):
-        """Generates a procedural map."""
+        """Generates a procedural map with Biomes."""
         self.grid = []
         for y in range(self.height):
             row = []
+            
+            # Biome Logic (0.0 to 1.0)
+            y_pct = y / max(1, self.height - 1)
+            
             for x in range(self.width):
-                # Basic Noise / Weights
                 roll = random.random()
-                if roll < 0.60: t_type = TileType.PLAINS
-                elif roll < 0.85: t_type = TileType.FOREST
-                elif roll < 0.95: t_type = TileType.MOUNTAIN
-                else: t_type = TileType.WATER
+                t_type = TileType.PLAINS
+                
+                # 1. NORTH: Snow (Top 20%)
+                if y_pct < 0.20:
+                    if roll < 0.70: t_type = TileType.SNOW
+                    elif roll < 0.90: t_type = TileType.MOUNTAIN
+                    else: t_type = TileType.WATER
+                    
+                # 2. SOUTH: Desert (Bottom 20%)
+                elif y_pct > 0.80:
+                    if roll < 0.70: t_type = TileType.DESERT
+                    elif roll < 0.90: t_type = TileType.MOUNTAIN
+                    else: t_type = TileType.PLAINS
+
+                # 3. TRANSITION / CENTER: Forest/Plains/Swamp
+                else:
+                    if roll < 0.40: t_type = TileType.PLAINS
+                    elif roll < 0.70: t_type = TileType.FOREST
+                    elif roll < 0.80: t_type = TileType.MOUNTAIN
+                    elif roll < 0.90: t_type = TileType.SWAMP
+                    else: t_type = TileType.WATER
+                
+                # Boundary Walls
+                if x == 0 or x == self.width-1 or y == 0 or y == self.height-1:
+                    t_type = TileType.WATER
                 
                 tile = MapTile(type=t_type)
                 row.append(tile)
             self.grid.append(row)
         
-        # Place Point of Interests (Guarantee at least 1 City and Dungeon)
-        self._place_poi(TileType.CITY, count=1)
-        self._place_poi(TileType.DUNGEON, count=2)
+        # Place Point of Interests
+        self._place_poi(TileType.CITY, count=1 + (self.width // 10))
+        self._place_poi(TileType.DUNGEON, count=2 + (self.width // 8))
+        self._place_poi(TileType.RUINS, count=2 + (self.width // 8))
+        self._place_poi(TileType.TOWER, count=1 + (self.width // 10))
         
-        # Start revealed at 0,0 (assume safe)
-        self.grid[0][0].type = TileType.CITY
-        self.reveal_radius(0, 0, 1)
+        # Start revealed at 0,0? No, Find first city
+        start_x, start_y = self._find_start()
+        if start_x:
+            self.reveal_radius(start_x, start_y, 1)
+            # return start_x, start_y # Caller needs to handle player pos update?
+            # We assume player is placed by GameLoop at a safe spot.
+
+    def _find_start(self):
+        """Finds a City or safe spot."""
+        for y in range(self.height):
+            for x in range(self.width):
+                if self.grid[y][x].type == TileType.CITY:
+                    return x, y
+        return self.width//2, self.height//2 # Fallback
 
     def _place_poi(self, type: TileType, count: int):
         placed = 0

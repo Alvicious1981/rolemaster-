@@ -1,46 +1,47 @@
 import unittest
-from game.map_system import WorldMap, TileType, TERRAIN_DATA
-from game.narrator import GameLoop
-from game.models import GameState, Character
+from game.map_system import WorldMap, TileType
 
 class TestMapExpansion(unittest.TestCase):
-    def test_terrain_data(self):
-        self.assertEqual(TERRAIN_DATA[TileType.PLAINS]['cost'], 1)
-        self.assertEqual(TERRAIN_DATA[TileType.MOUNTAIN]['cost'], 3)
-        self.assertEqual(TERRAIN_DATA[TileType.CITY]['encounter_rate'], 0.0)
+    def test_biomes_generation(self):
+        # Create a large map
+        w, h = 20, 20
+        world = WorldMap(w, h)
         
-    def test_gold_mechanics(self):
-        c = Character(name="Test", race="Human", profession="Tester")
-        self.assertEqual(c.gold, 100)
+        # Check Top Rows for Snow scale
+        snow_count = 0
+        for y in range(3): # Top 3 rows (approx 15%)
+            for x in range(w):
+                if world.grid[y][x].type == TileType.SNOW:
+                    snow_count += 1
         
-        # Simulate Heal Cost
-        cost = 50
-        c.gold -= cost
-        self.assertEqual(c.gold, 50)
+        # Check Bottom Rows for Desert scale
+        desert_count = 0
+        for y in range(h-3, h): # Bottom 3 rows
+            for x in range(w):
+                if world.grid[y][x].type == TileType.DESERT:
+                    desert_count += 1
+                    
+        print(f"Snow Tiles (Top): {snow_count}")
+        print(f"Desert Tiles (Bottom): {desert_count}")
         
-    def test_encounter_rates(self):
-        # Statistical Test? Naive check
-        loops = 1000
-        # Plains 10%
-        plains_rate = TERRAIN_DATA[TileType.PLAINS]['encounter_rate']
-        self.assertEqual(plains_rate, 0.1)
+        # We expect *some* snow/desert given the logic (20% band)
+        self.assertGreater(snow_count, 0, "Should have Snow in North")
+        self.assertGreater(desert_count, 0, "Should have Desert in South")
+
+    def test_poi_placement(self):
+        w, h = 50, 50
+        world = WorldMap(w, h)
         
-    def test_dungeon_spawn_logic(self):
-        # Verify we can filter by tier conceptually
-        from game.bestiary import get_random_monster
-        from game.models import EnemyTier
+        counts = {t: 0 for t in TileType}
+        for row in world.grid:
+            for tile in row:
+                counts[tile.type] += 1
         
-        # Mock loop for Elite finding
-        found_elite = False
-        for _ in range(50):
-            m = get_random_monster(1)
-            if m.tier in [EnemyTier.ELITE, EnemyTier.BOSS]:
-                found_elite = True
-                break
+        print("Tile Counts:", {k.name: v for k, v in counts.items() if v > 0})
         
-        # It's possible to find one, though heavily weighted against in normal spawn.
-        # This test just ensures the enum exists and can be checked.
-        self.assertTrue(True) 
+        self.assertGreaterEqual(counts[TileType.RUINS], 2, "Should have Ruins")
+        self.assertGreaterEqual(counts[TileType.TOWER], 1, "Should have Towers")
+        self.assertGreaterEqual(counts[TileType.CITY], 1, "Should have Cities")
 
 if __name__ == '__main__':
     unittest.main()

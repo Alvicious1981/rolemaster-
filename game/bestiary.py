@@ -25,13 +25,34 @@ ORC_BERSERKER = create_template("Orc Berserker", "Orc", "Fighter", 3, 40, "Great
 WOLF = create_template("Dire Wolf", "Animal", "Fighter", 2, 25, "Fangs", 6, 3, 15)
 DARK_CULTIST = create_template("Dark Cultist", "Human", "Mage", 4, 30, "Sacrificial Dagger", 4, 1, 20)
 
-# --- NEW BOSS TEMPLATES ---
+# --- TIER 5 HORRORS (Narrative Bosses) ---
+
+# 1. MORGATH (Cosmic Horror)
+MORGATH = create_template("Morgath, el Devorador de Soles", "Eldritch", "Heraldo", 15, 200, "Singularidad", 30, 8, 60)
+MORGATH.titles = ["Heraldo del Eclipse Eterno"]
+MORGATH.narrative_intro = "La luz de la habitación se atenúa hasta extinguirse. Un frío sepulcral te invade. De la oscuridad emerge una figura colosal, su boca es un abismo sin fin donde brillan, mortecinas, las luces de estrellas consumidas."
+MORGATH.special_attack_desc = "Singularidad Gravitacional: Morgath abre su pecho revelando un vacío absoluto. Sientes cómo tu carne es estirada hacia él."
+
+# 2. IK'THAL (Body Horror)
+IKTHAL = create_template("Ik'Thal, el Arquitecto de Carne", "Amalgam", "Soberano", 15, 220, "Proyectil Vivo", 25, 4, 80)
+IKTHAL.titles = ["Soberano de la Amalgama"]
+IKTHAL.narrative_intro = "Escuchas un sonido húmedo, como miles de cuerpos chocando. Ante ti se alza una torre grotesca de extremidades humanas y rostros que gritan al unísono. Ik'Thal no tiene forma propia; él es todos los que ha consumido."
+IKTHAL.special_attack_desc = "Reconstrucción Grotesca: Ik'Thal arranca extremidades de su propio cuerpo y las lanza como proyectiles vivos que intentan injertarse en tu piel."
+
+# 3. LADY ASH (Spectral Horror)
+LADY_ASH = create_template("La Dama del Velo de Ceniza", "Spirit", "Banshee", 15, 150, "Toque de Olvido", 35, 2, 90)
+LADY_ASH.titles = ["Lágrima Final del Reino Caído"]
+LADY_ASH.narrative_intro = "El suelo está cubierto de polvo gris. Una figura esbelta flota en silencio, vestida con harapos que alguna vez fueron seda real. No puedes ver su rostro, solo el velo que respira como si tuviera vida propia."
+LADY_ASH.special_attack_desc = "Susurro del Olvido: La Dama levanta su velo y emite un sonido que borra tus recuerdos. Por un segundo, olvidas cómo luchar, cómo respirar."
+
+# --- LEGACY BOSSES ---
 # 1. THE CRIMSON WEAVER (Arachnid/Blood Horror)
 CRIMSON_WEAVER = create_template("Crimson Weaver", "Monstrosity", "Hunter", 8, 85, "Serrated Mandibles", 14, 4, 35)
 CRIMSON_WEAVER.titles = [
     "The Blood-Silk Architect",
     "A nightmarish arachnid that constructs webs from the extracted veins of its prey. It waits in the center of a pulsating red labyrinth."
 ]
+CRIMSON_WEAVER.narrative_intro = "The air grows thick with the copper scent of blood. Sticky red threads cover the walls, pulsing rhythmically."
 
 # 2. CORPSE AMALGAM (Undead/Body Horror)
 CORPSE_AMALGAM = create_template("Corpse Amalgam", "Undead", "Berserker", 10, 120, "Crushing Limbs", 18, 5, 25)
@@ -39,6 +60,7 @@ CORPSE_AMALGAM.titles = [
     "The Screaming Legion",
     "A rolling mound of fused flesh, rotting limbs, and weeping faces. Every strike silences a voice, but another screams louder."
 ]
+CORPSE_AMALGAM.narrative_intro = "A cacophony of screams echoes before you see it. A grotesque ball of limbs rolls into view."
 
 # 3. VOID SENTINEL (Cosmic/Eldritch)
 VOID_SENTINEL = create_template("Void Sentinel", "Construct", "Guardian", 12, 150, "Null-Blade", 22, 10, 50)
@@ -46,6 +68,7 @@ VOID_SENTINEL.titles = [
     "Warden of the Empty Dark",
     "Towering animate armor filled not with a body, but with the freezing vacuum of space. Looking into its visor invites madness."
 ]
+VOID_SENTINEL.narrative_intro = "Heavy metallic footsteps shake the ground. The temperature drops to absolute zero nearby."
 
 # 4. ROTTING COLOSSUS (Plague/Decay)
 ROTTING_COLOSSUS = create_template("Rotting Colossus", "Giant", "Fighter", 11, 140, "Plague Censer", 16, 2, 60)
@@ -53,6 +76,7 @@ ROTTING_COLOSSUS.titles = [
     "Herald of Decay",
     "A hulking giant whose flesh bloats with pressurized rot. Toxic fumes leak from its pores, choking all life nearby."
 ]
+ROTTING_COLOSSUS.narrative_intro = "Flies swarm in a dark cloud. A massive shape stumbles forward, dripping virulent sludge."
 
 # 5. WHISPERING SHADE (Spectral/Psychological)
 WHISPERING_SHADE = create_template("Whispering Shade", "Spirit", "Assassin", 9, 70, "Shadow Touch", 25, 1, 40)
@@ -60,10 +84,12 @@ WHISPERING_SHADE.titles = [
     "The Mirror of Ruin",
     "A flickering shadow that assumes the twisted visage of its observer. It whispers your past failures as it reaches for your throat."
 ]
+WHISPERING_SHADE.narrative_intro = "Your shadow detaches itself from the floor and stands up, smiling with a mouth full of needles."
 
 MONSTER_TEMPLATES = [
     GOBLIN_WARRIOR, WOLF, ORC_BERSERKER, DARK_CULTIST,
-    CRIMSON_WEAVER, CORPSE_AMALGAM, VOID_SENTINEL, ROTTING_COLOSSUS, WHISPERING_SHADE
+    CRIMSON_WEAVER, CORPSE_AMALGAM, VOID_SENTINEL, ROTTING_COLOSSUS, WHISPERING_SHADE,
+    MORGATH, IKTHAL, LADY_ASH
 ]
 
 def scale_enemy(template: Character, target_level: int, tier: EnemyTier) -> Character:

@@ -101,6 +101,26 @@ class Armor(Item):
         if 'item_type' in data: del data['item_type']
         return cls(**data)
 
+@dataclass
+class Consumable(Item):
+    effect_type: str = "cure_status"  # cure_status, buff_immunity, hybrid_heal_cure
+    target_status: str = ""           # bleeding, stunned, etc.
+    duration: int = 0
+    heal_amount: int = 0
+    
+    def to_dict(self) -> Dict[str, Any]:
+        data = super().to_dict()
+        data['item_type'] = 'consumable'
+        return data
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'Consumable':
+        data['rarity'] = Rarity(data['rarity'])
+        affixes_data = data.pop('affixes', [])
+        data['affixes'] = [Affix.from_dict(a) for a in affixes_data]
+        if 'item_type' in data: del data['item_type']
+        return cls(**data)
+
 # Factory for items
 def item_factory(data: Dict[str, Any]) -> Item:
     itype = data.get('item_type', 'item')
@@ -108,6 +128,8 @@ def item_factory(data: Dict[str, Any]) -> Item:
         return Weapon.from_dict(data)
     elif itype == 'armor':
         return Armor.from_dict(data)
+    elif itype == 'consumable':
+        return Consumable.from_dict(data)
     else:
         return Item.from_dict(data)
 
@@ -156,6 +178,7 @@ class ActiveStatus:
     duration: int # rounds
     magnitude: int = 0
     description: str = ""
+    effect_type: str = "debuff" # debuff/buff
     
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -170,40 +193,37 @@ class Character:
     race: str
     profession: str
     level: int = 1
-    tier: EnemyTier = EnemyTier.WEAK
-    
-    # Core Stats
-    attributes: Stats = field(default_factory=Stats)
-    
-    # Vitals
-    max_hp: int = 20
-    current_hp: int = 20
-    max_pp: int = 0
-    current_pp: int = 0
-    
-    # Defensive
-    armor_type: int = 1 
-    defensive_bonus: int = 0
-    
-    # Skills & Identity
-    skills: Dict[str, Skill] = field(default_factory=dict)
-    titles: List[str] = field(default_factory=list)
-    learned_spell_lists: List[str] = field(default_factory=list) # Names of lists known
-    
-    # Progression
     current_xp: int = 0
     next_level_xp: int = 1000
-    development_points: int = 0
+    current_hp: int = 10
+    max_hp: int = 10
+    current_pp: int = 0
+    max_pp: int = 0
+    gold: int = 0
     
-    # Status & Resources
-    status_effects: List[ActiveStatus] = field(default_factory=list)
-    fate_points: int = 3
-    gold: int = 100 # Economy start
+    attributes: Stats = field(default_factory=Stats)
+    skills: Dict[str, Skill] = field(default_factory=dict)
     
     # Inventory
     inventory: List[Item] = field(default_factory=list)
     equipped_weapon: Optional[Weapon] = None
     equipped_armor: Optional[Armor] = None
+    
+    # Combat Stats (Derived/Current)
+    defensive_bonus: int = 0
+    armor_type: int = 1 # Light/None
+    
+    development_points: int = 0
+    # Status & Resources
+    status_effects: List[ActiveStatus] = field(default_factory=list)
+    fate_points: int = 3
+    secondary_class: Optional[str] = None # Ascension
+    
+    # Factions: Name -> Reputation Value (-100 to 100)
+    factions: Dict[str, int] = field(default_factory=lambda: {"Kingdom": 0, "Adventurers Guild": 0, "The Circle": 0})
+    
+    # Talents
+    talents: List[str] = field(default_factory=list) # List of Talent IDs
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -230,7 +250,10 @@ class Character:
             "gold": self.gold,
             "inventory": [i.to_dict() for i in self.inventory],
             "equipped_weapon": self.equipped_weapon.to_dict() if self.equipped_weapon else None,
-            "equipped_armor": self.equipped_armor.to_dict() if self.equipped_armor else None
+            "equipped_armor": self.equipped_armor.to_dict() if self.equipped_armor else None,
+            "secondary_class": self.secondary_class,
+            "factions": self.factions,
+            "talents": self.talents
         }
 
     @classmethod
@@ -239,19 +262,15 @@ class Character:
         data['attributes'] = Stats.from_dict(data['attributes'])
         data['skills'] = {k: Skill.from_dict(v) for k, v in data['skills'].items()}
         data['inventory'] = [item_factory(i) for i in data['inventory']]
-        if 'tier' in data:
-            data['tier'] = EnemyTier(data['tier'])
-        else:
-             data['tier'] = EnemyTier.WEAK # Default for old saves
+        
+        # The original had tier handling here, but the instruction removes it.
+        # if 'tier' in data:
+        #     data['tier'] = EnemyTier(data['tier'])
+        # else:
+        #      data['tier'] = EnemyTier.WEAK # Default for old saves
         
         # Handle Status Effects safely (backward compat if old saves exist with strings?)
         # For now, strict: assume list of dicts or list of ActiveStatus
-        raw_status = data.get('status_effects', [])
-        status_objs = []
-        for s in raw_status:
-            if isinstance(s, dict):
-                 status_objs.append(ActiveStatus.from_dict(s))
-            # If string (legacy), simpler to discard or attempt parse, but let's stick to strict structure for new clean approach.
         data['status_effects'] = status_objs
         
         if data.get('equipped_weapon'):

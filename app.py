@@ -38,9 +38,56 @@ with st.sidebar:
     st.title("🛡️ Character Sheet")
     
     if st.session_state.initialized:
-        player = game.player
-        st.subheader(f"{player.name}")
-        st.caption(f"Lvl {player.level} {player.race} {player.profession}")
+        # --- SIDEBAR: CHARACTER INFO ---
+        st.header(f"🧝 {game.player.name}")
+        st.caption(f"Lvl {game.player.level} {game.player.race} {game.player.profession}")
+        
+        # TALENT SELECTION LOGIC
+        # Rule: You get 1 talent at lvl 2, 4, 6.
+        # Talent Tree is in models.TALENT_TREE
+        needed_talents = 0
+        if game.player.level >= 2: needed_talents += 1
+        if game.player.level >= 4: needed_talents += 1
+        if game.player.level >= 6: needed_talents += 1
+        
+        active_talents_count = len(game.player.talents)
+        
+        if active_talents_count < needed_talents:
+            st.warning("✨ Talent Available!")
+            
+            # Determine which level we are picking for
+            # 0 existing -> Picking Lvl 2
+            # 1 existing -> Picking Lvl 4
+            # 2 existing -> Picking Lvl 6
+            target_level_map = {0: 2, 1: 4, 2: 6}
+            target_level = target_level_map.get(active_talents_count, 2)
+            
+            # Get data
+            from game.models import TALENT_TREE
+            options = TALENT_TREE.get(target_level, [])
+            
+            st.markdown(f"**Choose Level {target_level} Talent:**")
+            
+            # Helper to format proper labels
+            def format_talent(t):
+                return f"{t.name} ({t.archetype}): {t.description}"
+                
+            choice = st.radio("Select Talent:", options, format_func=format_talent, key=f"talent_choice_{target_level}")
+            
+            if st.button("Learn Talent"):
+                game.player.talents.append(choice.id)
+                st.toast(f"Learned {choice.name}!", icon="🎓")
+                
+                # Apply Immediate Passives (HP)
+                if choice.id == "titans_blood":
+                     game.player.max_hp += 10
+                     game.player.current_hp += 10
+                     
+                st.experimental_rerun()
+            
+            st.divider()
+
+        player = game.player # Keep this for existing logic that uses 'player'
         
         # Vitals (Custom CSS Bar)
         hp_pct = max(0, min(1.0, player.current_hp / player.max_hp)) if player.max_hp > 0 else 0
@@ -99,44 +146,142 @@ with st.sidebar:
             
             if not player.inventory:
                 st.caption("Empty")
-            
-            # Sort: Legendary (4) -> Common (0)
-            # We need to access the Enum value order or map it.
-            # Simple map:
-            RARITY_SCORE = {
-                "Legendary": 5, "Epic": 4, "Rare": 3, "Uncommon": 2, "Common": 1
-            }
-            
-            # Sort in place or creates new list? Sorted creates new.
-            sorted_inv = sorted(player.inventory, key=lambda x: (RARITY_SCORE.get(x.rarity.value, 0), x.value), reverse=True)
-            
-            for idx, item in enumerate(sorted_inv):
-                # We need original index for 'Equip' potentially? 
-                # mechanic.equip_item takes the object, so index is just for Streamlit key uniqueness.
-                color = RARITY_COLORS.get(item.rarity.value, "#ffffff")
+            else:
+                # Inventory 2.0: Tabs
+                tab_all, tab_wep, tab_arm = st.tabs(["🎒 All", "⚔️ Weapons", "🛡️ Armor"])
                 
-                # Create detailed string
-                details = ""
-                if hasattr(item, 'damage'):
-                    details = f"(Dmg: {item.damage})"
-                elif hasattr(item, 'defensive_bonus'):
-                    details = f"(DB: {item.defensive_bonus})"
+                # Shared Logic
+                c_sort, c_pad = st.columns([2, 3])
+                sort_method = c_sort.selectbox("Sort By", ["Rarity (High)", "Value (High)", "Power (High)", "Newest"])
                 
-                # UI Row
-                c_txt, c_btn = st.columns([3, 1])
+                RARITY_SCORE = {"Legendary": 5, "Epic": 4, "Rare": 3, "Uncommon": 2, "Common": 1}
                 
-                # Determine Rarity Color Helper
-                r_val = item.rarity.value if hasattr(item.rarity, 'value') else str(item.rarity)
-                color = RARITY_COLORS.get(r_val, "#ffffff")
-                
-                c_txt.markdown(f"<span style='color:{color}'>{item.name}</span> <span style='color:#777; font-size:0.8em'>{details}</span>", unsafe_allow_html=True)
-                
-                if c_btn.button("Equip", key=f"inv_{idx}"):
-                    msg = mechanics.equip_item(player, item)
-                    st.toast(msg)
-                    st.experimental_rerun()
+                if sort_method == "Rarity (High)":
+                    sorted_inv = sorted(player.inventory, key=lambda x: (RARITY_SCORE.get(x.rarity.value, 0), x.value), reverse=True)
+                elif sort_method == "Value (High)":
+                    sorted_inv = sorted(player.inventory, key=lambda x: x.value, reverse=True)
+                elif sort_method == "Power (High)":
+                    # Sort by max(damage, defensive_bonus)
+                    sorted_inv = sorted(player.inventory, key=lambda x: max(getattr(x, 'damage', 0), getattr(x, 'defensive_bonus', 0)), reverse=True)
+                else: # Newest
+                    sorted_inv = list(reversed(player.inventory))
 
-        # Quests
+                def render_item_row(item, idx, cat_filter=None):
+                    # Filter
+                    if cat_filter == "Weapon" and item.__class__.__name__ != "Weapon": return
+                    if cat_filter == "Armor" and item.__class__.__name__ != "Armor": return
+
+                    # Colors
+                    color = RARITY_COLORS.get(item.rarity.value, "#ffffff")
+                    
+                    # Comparison Logic
+                    comp_text = ""
+                    if item.__class__.__name__ == "Weapon":
+                        equipped = player.equipped_weapon
+                        diff = item.damage - (equipped.damage if equipped else 0)
+                        if diff > 0: comp_text = f"<span style='color:#00ff00'>(+{diff} Dmg)</span>"
+                        elif diff < 0: comp_text = f"<span style='color:#ff4444'>({diff} Dmg)</span>"
+                    elif item.__class__.__name__ == "Armor":
+                        equipped = player.equipped_armor
+                        equipped_db = equipped.defensive_bonus if equipped else 0
+                        diff = item.defensive_bonus - equipped_db
+                        if diff > 0: comp_text = f"<span style='color:#00ff00'>(+{diff} DB)</span>"
+                        elif diff < 0: comp_text = f"<span style='color:#ff4444'>({diff} DB)</span>"
+
+                    # Stats Display
+                    stats_str = ""
+                    if hasattr(item, 'damage'): stats_str = f"Damage: {item.damage}"
+                    if hasattr(item, 'defensive_bonus'): stats_str = f"DB: {item.defensive_bonus}"
+
+                    # Layout
+                    with st.container():
+                        c_info, c_act = st.columns([3, 2])
+                        
+                        # Info Column
+                        with c_info:
+                            st.markdown(f"**<span style='color:{color}'>{item.name}</span>**", unsafe_allow_html=True)
+                            st.caption(f"{item.rarity.value} {item.__class__.__name__} | {stats_str} {comp_text}", unsafe_allow_html=True)
+
+                        # Action Column
+                        with c_act:
+                            c_eq, c_sell = st.columns(2)
+                            
+                            # Equip / Use Button
+                            # Check if already equipped
+                            is_equipped = (item == player.equipped_weapon) or (item == player.equipped_armor)
+                            
+                            if is_equipped:
+                                c_eq.button("✅ Equipped", key=f"eq_{idx}", disabled=True)
+                            elif item.__class__.__name__ == "Consumable":
+                                if c_eq.button("🧪 Use", key=f"use_{idx}"):
+                                    msg = mechanics.use_consumable(player, item)
+                                    st.toast(msg, icon="🧪")
+                                    st.experimental_rerun()
+                            else:
+                                if c_eq.button("Equip", key=f"eq_{idx}"):
+                                    msg = mechanics.equip_item(player, item)
+                                    st.toast(msg)
+                                    st.experimental_rerun()
+                                    
+                            # Sell Button
+                            sell_val = int(item.value * 0.3)
+                            if c_sell.button(f"💰 {sell_val}g", key=f"sell_{idx}", help=f"Value: {item.value}g"):
+                                if is_equipped:
+                                    st.error("Unequip first!")
+                                else:
+                                    player.gold += sell_val
+                                    player.inventory.remove(item)
+                                    st.toast(f"Sold {item.name} for {sell_val} gold.")
+                                    st.experimental_rerun()
+                        st.divider()
+
+                with tab_all:
+                    for i, item in enumerate(sorted_inv): render_item_row(item, i)
+                with tab_wep:
+                    for i, item in enumerate(sorted_inv): render_item_row(item, i, "Weapon")
+                with tab_arm:
+                    for i, item in enumerate(sorted_inv): render_item_row(item, i, "Armor")
+
+        # 1. Location Actions
+        # These appear at the top of the expander or outside it for visibility
+        current_x, current_y = game.gamestate.player_x, game.gamestate.player_y
+        tile = game.gamestate.world_map.get_tile(current_x, current_y)
+        
+        if tile.type.value == "Ruins":
+            st.info("You are at Ancient Ruins.")
+            if st.button("🏛️ Scavenge Ruins"):
+                outcome = random.choice(["item", "gold", "trap", "nothing"])
+                if outcome == "item":
+                    from game.loot import _create_loot_item
+                    item = _create_loot_item(game.player.level + 2)
+                    game.player.inventory.append(item)
+                    st.toast(f"Found {item.name}!", icon="🎁")
+                elif outcome == "gold":
+                    g = random.randint(50, 200)
+                    game.player.gold += g
+                    st.toast(f"Found {g} Gold!", icon="💰")
+                elif outcome == "trap":
+                    dmg = int(game.player.max_hp * 0.15)
+                    game.player.current_hp -= dmg
+                    st.toast(f"Trap! Took {dmg} damage.", icon="💥")
+                else:
+                    st.toast("Found nothing but dust.", icon="💨")
+                st.experimental_rerun()
+
+        elif tile.type.value == "Tower":
+            st.info("You are at a Watchtower.")
+            if st.button("🗼 Climb & Scout"):
+                game.gamestate.world_map.reveal_radius(game.gamestate.player_x, game.gamestate.player_y, radius=4)
+                st.toast("Map updated! Area revealed.", icon="🗺️")
+                st.experimental_rerun()
+                
+        elif tile.type.value == "Dungeon":
+             if st.button("💀 Enter Dungeon"):
+                game.process_turn("Trigger Dungeon")
+                st.toast("You enter the dark depths...")
+                st.experimental_rerun()
+
+        # 2. Quest Log
         with st.expander("📜 Quest Log", expanded=False):
             if not game.gamestate.quest_log:
                 st.caption("No active quests.")
@@ -196,6 +341,24 @@ with st.sidebar:
                      intro = game.narrator.narrate_boss_intro(boss)
                      st.session_state.chat_history.append({"role": "assistant", "content": f"⚠️ **DEBUG FORCE:** A {boss.name} appears!\n*{intro}*"})
                      st.experimental_rerun()
+            
+             if st.button("🧪 Give Consumables"):
+                 from game.loot import CONSUMABLES_DATA, Rarity, Consumable
+                 for data in CONSUMABLES_DATA:
+                     c = Consumable(
+                        name=data['name'], 
+                        description=f"{data['visual_description']} ({data['logical_use']})", 
+                        rarity=Rarity.COMMON, 
+                        value=data.get('value', 20), 
+                        weight=data.get('weight', 0.5),
+                        effect_type=data['effect_type'],
+                        target_status=data['target_status'],
+                        duration=data.get('duration', 0),
+                        heal_amount=data.get('heal_amount', 0)
+                     )
+                     game.player.inventory.append(c)
+                 st.toast("Granted 4 Consumables")
+                 st.experimental_rerun()
             
     else:
         st.info("Created Character to see stats.")
@@ -265,7 +428,14 @@ elif not st.session_state.initialized:
     
     with st.form("char_creation"):
         name = st.text_input("Name", value="Wanderer")
-        profession = st.selectbox("Profession", ["Fighter", "Thief", "Mage", "Ranger", "Cleric"])
+        
+        c_race, c_class = st.columns(2)
+        race = c_race.selectbox("Race", ["Human", "Dwarf", "Elf", "Orc"])
+        
+        # Expanded Professions
+        classes = ["Fighter", "Thief", "Mage", "Ranger", "Cleric", "Monk", "Druid", "Bard"]
+        profession = c_class.selectbox("Profession", classes)
+        
         background = st.text_area("Background", value="A seeker of fortune...")
         
         submitted = st.form_submit_button("Start Adventure")
@@ -274,10 +444,15 @@ elif not st.session_state.initialized:
             # Init Logic
             stats = mechanics.generate_attributes()
             game.player.name = name
+            game.player.race = race # Set Race
             game.player.profession = profession
             game.player.attributes = stats
+            
+            # Apply Race Bonuses
+            mechanics.apply_race_bonuses(game.player)
+            
             game.player.titles.append(f"Background: {background}")
-            game.player.max_hp = mechanics.calculate_max_hp(stats.constitution, ranks=1)
+            # Max HP calculated in apply_race_bonuses
             game.player.current_hp = game.player.max_hp
             
             # Intro
@@ -309,6 +484,13 @@ else:
                 HP: {game.player.current_hp}/{game.player.max_hp}
             </div>
             """, unsafe_allow_html=True)
+            
+            # Status Effects
+            if game.player.status_effects:
+                badges = []
+                for s in game.player.status_effects:
+                     badges.append(f"<span style='background-color:#552222; padding:2px 6px; border-radius:4px; font-size:0.7em'>🩸 {s.name} ({s.duration})</span>")
+                st.markdown(" ".join(badges), unsafe_allow_html=True)
 
         with c_vs:
             st.markdown("<h2 style='text-align:center; color:#555'>VS</h2>", unsafe_allow_html=True)
@@ -341,18 +523,39 @@ else:
     # Chat History
     for msg in st.session_state.chat_history:
         with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+            # Split content if it has mechanical markers
+            # For now, just render normally, but we add visual flair
+            content = msg["content"]
+            
+            # Highlight Narrator blocks?
+            if msg["role"] == "assistant":
+                st.markdown(f"<div style='border-left: 2px solid #555; padding-left: 10px;'>{content}</div>", unsafe_allow_html=True)
+            else:
+                st.markdown(content)
+
             if "image" in msg and msg["image"]:
                  st.image(msg["image"]) 
             
+            # MECHANICAL LOG (Collapsible)
             if "debug" in msg and msg["debug"]:
-                with st.expander("🎲 Mechanical Details"):
-                    d = msg["debug"]
-                    # d keys: raw_roll, net_roll, damage, crit_severity
-                    st.caption(f"Roll: {d.get('raw_roll')} (Net: {d.get('net_roll')})")
-                    st.caption(f"Damage: {d.get('damage')}")
-                    if d.get('crit_severity'):
-                         st.error(f"Critical Severity: {d.get('crit_severity')}") 
+                d = msg["debug"]
+                # Try to use Event if available
+                event = d.get("event")
+                title = f"🎲 Roll: {d.get('net_roll', '?')} | Dmg: {d.get('damage', 0)}"
+                if event: title = f"🎲 {event.attacker_name} vs {event.target_name}: {event.damage} dmg"
+                
+                with st.expander(title):
+                    if event:
+                        st.caption(f"Action: {event.action_type} ({event.weapon_name})")
+                        st.caption(f"Roll: {event.roll_total}")
+                        st.caption(f"Result: {event.damage} Damage {'(CRIT)' if event.is_crit else ''}")
+                        if event.flavor_tags: st.caption(f"Tags: {', '.join(event.flavor_tags)}")
+                    else:
+                        # Fallback
+                        st.caption(f"Roll: {d.get('raw_roll')} (Net: {d.get('net_roll')})")
+                        st.caption(f"Damage: {d.get('damage')}")
+                        if d.get('crit_severity'):
+                             st.error(f"Critical Severity: {d.get('crit_severity')}") 
 
     # Action Logic Wrapper
     def process_player_action(action_text):
@@ -365,7 +568,18 @@ else:
                 for note in output["notifications"]:
                     st.toast(note, icon="🔔")
 
-            # Turn End Maintenance
+            # 2. End of Turn Maintenance (Status Effects)
+            # Process for Player
+            p_logs = mechanics.process_end_of_turn(game.player, game.gamestate)
+            for log in p_logs:
+                st.toast(log, icon="🩸")
+                st.session_state.chat_history.append({"role": "assistant", "content": f"*{log}*"})
+                
+            # Process for Enemy (if exists)
+            if game.current_enemy:
+                e_logs = mechanics.process_end_of_turn(game.current_enemy, game.gamestate)
+                for log in e_logs:
+                     st.session_state.chat_history.append({"role": "assistant", "content": f"*{game.current_enemy.name}*: {log}"})
             maint_msgs = mechanics.process_end_of_turn(game.gamestate, game.player)
             full_text = output["text"]
             if maint_msgs:
@@ -389,16 +603,40 @@ else:
     
     with c_actions:
         if is_combat:
-            col1, col2, col3, col4 = st.columns(4)
-            if col1.button("⚔️ Attack", use_container_width=True):
-                process_player_action("attack")
-                st.experimental_rerun()
-            if col2.button("🛡️ Defend", use_container_width=True):
-                process_player_action("defend")
-                st.experimental_rerun()
-            if col3.button("💨 Flee", use_container_width=True):
-                 process_player_action("flee")
-                 st.experimental_rerun()
+            # Check Stun
+            can_act = mechanics.process_start_turn(game.player)
+            
+            # SAGE TALENT: Mind Over Matter
+            # Can cast while stunned (+5 PP).
+            can_cast_stunned = False
+            if not can_act and "mind_over_matter" in game.player.talents:
+                can_cast_stunned = True
+            
+            if not can_act and not can_cast_stunned:
+                st.error("🚫 YOU ARE STUNNED! Unable to act this turn.")
+                if st.button("End Stunned Turn"):
+                    process_player_action("Pass (Stunned)")
+                    st.experimental_rerun()
+            else:
+                col1, col2, col3, col4 = st.columns(4)
+                if can_act:
+                    if col1.button("⚔️ Attack", use_container_width=True):
+                        process_player_action("attack")
+                        st.experimental_rerun()
+                        
+                # Cast Button (Enabled if can_act OR can_cast_stunned)
+                if col2.button("🔥 Cast Spell", use_container_width=True, disabled=False): # Logic handled in process? No, button availability
+                    # If stunned, we pass a flag or handle inside
+                    if not can_act and can_cast_stunned:
+                         # Pay text penalty? handled/shown in result
+                         pass 
+                    process_player_action("cast_spell") # Generalized key
+                    st.experimental_rerun()
+                     
+                if can_act:
+                    if col3.button("💨 Flee", use_container_width=True):
+                        process_player_action("flee")
+                        st.experimental_rerun()
         else:
             # Map Controls
             c_map, c_controls = st.columns([3, 2])
@@ -480,15 +718,16 @@ else:
                                  else:
                                      st.caption("Healthy")
 
-                        # --- BLACKSMITH (Shop) ---
+                        # --- BLACKSMITH (Shop & Forge) ---
                         st.divider()
                         with st.container():
                             c_icon, c_desc, c_act = st.columns([1, 6, 3])
                             c_icon.markdown("### ⚒️")
                             with c_desc:
                                 st.write("**Ironworks**")
-                                st.caption("Purchase unidentified gear.")
+                                st.caption("Purchase gear or Craft items.")
                             with c_act:
+                                 # Shop Ticket
                                  gamble_cost = 100
                                  if st.button(f"Buy Item ({gamble_cost}g)", key="btn_gamble"):
                                      if game.player.gold >= gamble_cost:
@@ -500,6 +739,64 @@ else:
                                          st.experimental_rerun()
                                      else:
                                          st.error("Need Gold!")
+                        
+                        # CRAFTING UI
+                        with st.expander("🔥 Enter the Forge (Crafting)"):
+                            from game.crafting import RECIPES, can_craft, craft_item
+                            
+                            st.write("### Available Recipes")
+                            for i, recipe in enumerate(RECIPES):
+                                c_r1, c_r2 = st.columns([3, 1])
+                                # Description
+                                inputs_str = ", ".join([f"{k} x{v}" for k, v in recipe.inputs.items()])
+                                c_r1.markdown(f"**{recipe.name}** ({recipe.cost_gold}g)")
+                                c_r1.caption(f"Inputs: {inputs_str}")
+                                
+                                # Check requirements
+                                craftable = can_craft(game.player.inventory, recipe, game.player.gold)
+                                
+                                if c_r2.button("Craft", key=f"craft_{i}", disabled=not craftable):
+                                    if game.player.gold >= recipe.cost_gold:
+                                        game.player.gold -= recipe.cost_gold
+                                        msg = craft_item(game.player.inventory, recipe)
+                                        st.toast(msg, icon="⚒️")
+                                        st.experimental_rerun()
+
+                        # --- ASCENSION HALL (Level 10+) ---
+                        if game.player.level >= 10 and not game.player.secondary_class:
+                            st.divider()
+                            st.markdown("### 🏛️ Hall of Ascension")
+                            st.info("You have reached the peak of mercenaries. Choose your destiny.")
+                            
+                            c_asc1, c_asc2 = st.columns(2)
+                            
+                            # Paladin
+                            with c_asc1:
+                                if st.button("🛡️ Paladin (+HP, -Dmg Taken)"):
+                                    msg = mechanics.apply_ascension(game.player, "Paladin")
+                                    st.toast(msg, icon="✨")
+                                    st.experimental_rerun()
+                                st.caption("Holy defender.")
+                                
+                                if st.button("🗡️ Assassin (+Crit Chance)"):
+                                    msg = mechanics.apply_ascension(game.player, "Assassin")
+                                    st.toast(msg, icon="💀")
+                                    st.experimental_rerun()
+                                st.caption("Master of shadows.")
+
+                            with c_asc2:
+                                if st.button("⚔️ Warlord (+Flat Dmg)"):
+                                    msg = mechanics.apply_ascension(game.player, "Warlord")
+                                    st.toast(msg, icon="🩸")
+                                    st.experimental_rerun()
+                                st.caption("Commander of war.")
+                                
+                                if st.button("🔮 Warlock (+Spell Power)"):
+                                    msg = mechanics.apply_ascension(game.player, "Warlock")
+                                    st.toast(msg, icon="🟣")
+                                    st.experimental_rerun()
+                                st.caption("Dark sorcerer.")
+
 
                         # --- INN (Rest) ---
                         st.divider()
@@ -514,6 +811,34 @@ else:
                                      game.player.current_pp = game.player.max_pp
                                      game.player.status_effects = []
                                      st.toast("You awaken refreshed!", icon="🛌")
+                                     st.experimental_rerun()
+                        
+                        # --- QUEST BOARD ---
+                        st.divider()
+                        st.subheader("📜 Quest Board")
+                        if not game.quest_manager.active_quests and not game.quest_manager.completed_quests:
+                            st.info("No quests available. Perhaps explore the world?")
+                        
+                        for q in game.quest_manager.active_quests:
+                            st.markdown(f"**{q.title}**")
+                            st.caption(q.description)
+                            st.progress(q.current_count / q.target_count, text=f"{q.current_count}/{q.target_count}")
+                            st.write(f"Reward: {q.reward_gold}g, {q.reward_xp}xp")
+                            if q.current_count >= q.target_count:
+                                if st.button("🌟 Complete Quest", key=f"q_comp_{q.title}"):
+                                     game.player.gold += q.reward_gold
+                                     game.player.current_xp += q.reward_xp
+                                     
+                                     # Faction Logic
+                                     faction_msg = ""
+                                     if q.reward_faction:
+                                         f_name, f_amt = q.reward_faction
+                                         mechanics.modify_reputation(game.player, f_name, f_amt)
+                                         faction_msg = f" | Rep: {f_name} +{f_amt}"
+                                         
+                                     game.quest_manager.complete_quest(q)
+                                     mechanics.check_level_up(game.player)
+                                     st.toast(f"Quest Complete! +{q.reward_gold}g +{q.reward_xp}xp{faction_msg}")
                                      st.experimental_rerun()
                                 
                     elif tile.type.value == "Dungeon":

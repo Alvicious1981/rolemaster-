@@ -29,10 +29,12 @@ class QuestManager:
         q = Quest(
             title=f"Hunt: {target}",
             description=f"The local guild requires you to eliminate {count} {target}s threatening the area.",
-            target_enemy=target,
+            target_enemy=target, # Assuming target_enemy maps to target_name in the new dataclass structure
             target_count=count,
+            reward_gold=count * 10,
+            reward_xp=count * 50,
+            reward_faction=None, # Defaulting to None as per the example
             current_count=0,
-            rewards={"xp": count * 50, "gold": count * 10}
         )
         return q
 

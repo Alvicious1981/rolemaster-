@@ -84,25 +84,50 @@ class Narrator:
         return prompt
 
     def narrate_combat(self, attacker: Character, defender: Character, result: Dict[str, Any]) -> str:
-        if not self.model:
+        event = result.get("event")
+        if not event:
             return f"Mechanics: {result['damage']} damage. {result['critical_text']}"
             
-        # Construct prompt
-        prompt = (
-            f"Narrate this combat action: {attacker.name} attacks {defender.name} with {attacker.equipped_weapon.name if attacker.equipped_weapon else 'Fist'}.\n"
-            f"Mechanical Result: Attack Roll {result['net_roll']}. Damage: {result['damage']}.\n"
-            f"Critical Info: {result['critical_text']}.\n"
-            f"Is Fatal: {result['is_fatal']}.\n"
-            f"Status Effect: {result['status_effect']}.\n"
-            "Describe the blow, the reaction, and the gore if applicable."
-        )
+        # 1. Template Engine (Fallback or Preferred if no LLM)
+        # We can make this rich!
+        import random
         
-        try:
-            response = self.model.generate_content(prompt)
-            return response.text
-        except Exception as e:
-            logger.error(f"Narrative generation failed: {e}")
-            return f"{result['critical_text']} (Narrative Error)"
+        # KEY: We construct the narrative based on tags
+        templates = []
+        
+        if event.is_crit:
+            if "slash" in event.flavor_tags:
+                templates.append(f"{event.attacker_name}'s {event.weapon_name} flashes, carving a deep wound into {event.target_name}!")
+                templates.append(f"A brutal slash from {event.attacker_name} catches {event.target_name} off guard!")
+            elif "crush" in event.flavor_tags:
+                templates.append(f"{event.attacker_name} brings the {event.weapon_name} down on {event.target_name} with bone-shattering force!")
+            else:
+                templates.append(f"CRITICAL HIT! {event.attacker_name} strikes {event.target_name} in a vital point!")
+        elif event.damage > 0:
+            templates.append(f"{event.attacker_name} strikes {event.target_name} with {event.weapon_name}.")
+            templates.append(f"The {event.weapon_name} connects, wounding {event.target_name}.")
+            if "fire" in event.flavor_tags:
+                templates.append(f"Flames singe {event.target_name} as the attack lands.")
+        else: # Miss/Dodge
+            if "dodge" in event.flavor_tags:
+                templates.append(f"{event.target_name} dances away from the attack.")
+            elif "parry" in event.flavor_tags:
+                templates.append(f"{event.target_name} parries the blow decisively.")
+            else:
+                templates.append(f"{event.attacker_name} swings wild, missing {event.target_name}.")
+                
+        text = random.choice(templates)
+        
+        # Add fatal modifier
+        if event.is_fatal:
+            text += f" {event.target_name} collapses, lifeless."
+            
+        # Add mechanical clarity
+        text += f" **({event.damage} DMG)**"
+        
+        # If LLM is available, we COULD send this text to be 'enhanced', but unnecessary API cost?
+        # Let's trust our templates for speed and cost.
+        return text
 
     def narrate_generic(self, user_input: str, gamestate: GameState) -> str:
         if not self.model:
@@ -118,6 +143,11 @@ class Narrator:
             return "The world is silent."
 
     def narrate_boss_intro(self, enemy: Character) -> str:
+        # 1. Check for Static Narrative (from Designer)
+        if hasattr(enemy, 'narrative_intro') and enemy.narrative_intro:
+             return enemy.narrative_intro
+             
+        # 2. Fallback to LLM
         if not self.model: return ""
         prompt = f"A powerful enemy appears: {enemy.name} (Tier: {enemy.tier.value}). Describe its menacing entrance and appearance in 2 sentences."
         try:
@@ -125,6 +155,11 @@ class Narrator:
         except: return ""
 
     def narrate_legendary_find(self, item: Any) -> str:
+        # 1. Check for Static Lore
+        if hasattr(item, 'lore') and item.lore:
+            return item.lore
+
+        # 2. Fallback to LLM
         if not self.model: return ""
         prompt = f"The player found a Legendary item: {item.name}. Describe its aura and history in 2 sentences."
         try:
@@ -134,7 +169,7 @@ class Narrator:
 class GameLoop:
     def __init__(self):
         self.gamestate = GameState()
-        self.gamestate.world_map = WorldMap() # Init Map
+        self.gamestate.world_map = WorldMap(25, 25) # Expanded World (25x25)
         self.player = Character(name="Hero", race="Human", profession="Mercenary") 
         # Initialize default items
         self.player.equipped_weapon = Weapon(name="Iron Sword", description="", rarity=mechanics.Rarity.COMMON, value=10, weight=5, damage=10)
@@ -212,6 +247,48 @@ class GameLoop:
                     intro = self.narrator.narrate_boss_intro(self.current_enemy)
                     output["text"] += f"\n*{intro}*\n"
                     output["notifications"].append(f"⚠️ {self.current_enemy.tier.value} Encounter!")
+
+        elif "flee" in input_lower:
+            if not self.current_enemy:
+                output["text"] = "There is nothing to flee from."
+                return output
+            
+            import random
+            if random.random() < 0.60: # 60% Chance
+                # Success
+                gold_loss = int(self.player.gold * 0.10)
+                self.player.gold -= gold_loss
+                t_name = self.current_enemy.name
+                self.current_enemy = None
+                
+                output["text"] = f"You fled from the {t_name}!"
+                if gold_loss > 0:
+                     output["notifications"].append(f"💨 Lost {gold_loss} gold while running.")
+                     output["text"] += f"\n*(You dropped {gold_loss} gold in panic)*"
+                return output
+            else:
+                # Fail
+                output["notifications"].append("🚫 Flee Failed!")
+                output["text"] += f"**You failed to escape!** The {self.current_enemy.name} attacks you while your back is turned!\n"
+                
+                # Free Hit (Enemy -> Player)
+                # We need a temporary 'weapon' for the enemy since they don't have one?
+                # Using simple logic for now or constructing a dummy weapon
+                from game.models import Weapon, Rarity
+                e_dmg = self.current_enemy.level + 5 # Basic stats
+                e_wep = Weapon("Claws", "Natural", Rarity.COMMON, 0, 0, e_dmg) 
+                
+                result = mechanics.resolve_attack(self.current_enemy, self.player, e_wep, self.gamestate)
+                
+                # Apply damage
+                self.player.current_hp -= result['damage']
+                output["text"] += f"\n💥 The enemy deals **{result['damage']} damage**!"
+                if result['flavor'] != 'hit':
+                     output["text"] += f" ({result['flavor'].upper()})"
+                return output 
+
+        # Default fallthrough to mechanic/attack if it was attack
+        if "attack" in input_lower or "test combat" in input_lower:
             
             # 2. Mechanics
             result = mechanics.resolve_attack(self.player, self.current_enemy, self.player.equipped_weapon, self.gamestate)
@@ -258,9 +335,9 @@ class GameLoop:
                 output["notifications"].append(f"💰 Found {gold} Gold!")
                 
                 # 0.5 XP
-                xp_gain = self.current_enemy.level * 15
-                if self.current_enemy.tier == EnemyTier.ELITE: xp_gain *= 2
-                if self.current_enemy.tier == EnemyTier.BOSS: xp_gain *= 5
+                xp_gain = self.current_enemy.level * 50 # Was 15
+                if self.current_enemy.tier == EnemyTier.ELITE: xp_gain *= 3
+                if self.current_enemy.tier == EnemyTier.BOSS: xp_gain *= 10
                 
                 leveled = mechanics.award_xp(self.player, xp_gain)
                 output["notifications"].append(f"✨ Gained {xp_gain} XP")

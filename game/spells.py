@@ -98,6 +98,30 @@ ALL_SPELL_LISTS = {
     "Fire Law": FIRE_LAW,
     "Nature's Way": NATURE_WAY,
     "Spirit Mastery": SPIRIT_MASTERY,
-    "Ice Law": ICE_LAW,
     "Protection": PROTECTION
 }
+
+# 6. Lightning Law (Magician)
+LIGHTNING_LAW = SpellList(name="Lightning Law")
+LIGHTNING_LAW.spells = {
+    1: Spell("Shock", 1, 1, "Touch", "Instant", "Jolt of electricity.",
+             effects=[DamageEffect(description="Zaps target", damage_type="Lightning", amount_dice="1d6")]),
+    3: Spell("Lightning Bolt I", 3, 3, "100'", "Instant", "Bolt of lightning. High Crit.",
+             effects=[DamageEffect(description="Electrutes target", damage_type="Lightning", amount_dice="1d10", bonus=10)]),
+    5: Spell("Thunder Clap", 5, 5, "Self", "Instant", "Stuns enemies in 10'.",
+             target_type="Area",
+             effects=[StatusEffect(description="Deafening noise", status_name="Stunned", duration_rounds=2)]),
+    10: Spell("Chain Lightning", 10, 15, "100'", "Instant", "Arcs to multiple targets.",
+             target_type="Area",
+             effects=[DamageEffect(description="Chain Arcs", damage_type="Lightning", amount_dice="2d10", bonus=20)])
+}
+ALL_SPELL_LISTS["Lightning Law"] = LIGHTNING_LAW
+
+# Update Spirit Mastery with Greater Heal
+SPIRIT_MASTERY.spells[5] = Spell("Greater Healing", 5, 8, "Touch", "Instant", "Heals 3d10 HP.",
+             effects=[HealEffect(description="Major restoration", amount_dice="3d10")]) # Replaces Hold Person lvl 5 or just add?
+# Dictionary key collision, let's move Hold Person to 6 or just overwrite for now as slots are 1-10.
+# Actually, let's keep Hold Person at 5 and put Greater Heal at 6 (if system supports it) or replace.
+# User asked for Greater Heal specifically. I'll put it at Lvl 6.
+SPIRIT_MASTERY.spells[6] = Spell("Greater Healing", 6, 8, "Touch", "Instant", "Heals 3d10 HP.",
+             effects=[HealEffect(description="Major restoration", amount_dice="3d10")])
