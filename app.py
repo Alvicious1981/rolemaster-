@@ -280,6 +280,54 @@ with st.sidebar:
                 game.process_turn("Trigger Dungeon")
                 st.toast("You enter the dark depths...")
                 st.experimental_rerun()
+                
+        # DUNGEON TILE INTERACTIONS (Inside Dungeon)
+        if game.gamestate.in_dungeon:
+            # We are ON the tile.
+            if tile.type.value == "Chest":
+                if not tile.loot_claimed:
+                    if st.button("📦 Open Chest"):
+                        tile.loot_claimed = True
+                        # Key Logic
+                        found_key = False
+                        if not game.gamestate.dungeon_flags.get("boss_key", False):
+                             # 30% chance or guaranteed if last chest?
+                             if random.random() < 0.40:
+                                 game.gamestate.dungeon_flags["boss_key"] = True
+                                 found_key = True
+                                 st.toast("🔑 Found BOSS KEY!", icon="🗝️")
+                        
+                        if not found_key:
+                             # Gold/Item
+                             g = random.randint(20, 100)
+                             game.player.gold += g
+                             st.toast(f"Found {g} Gold.", icon="💰")
+                        st.experimental_rerun()
+                else:
+                    st.caption("Empty Chest.")
+            
+            elif tile.type.value == "Boss Lair":
+                # Check Lock
+                if tile.is_locked:
+                    st.error("🔒 The Lair is Locked.")
+                    if game.gamestate.dungeon_flags.get("boss_key", False):
+                         if st.button("🗝️ Unlock with Boss Key"):
+                             tile.is_locked = False
+                             st.toast("Unlocked the Lair!", icon="🔓")
+                             st.experimental_rerun()
+                    else:
+                         st.caption("Find the Key in a Chest.")
+                else:
+                    if st.button("👹 CHALLENGE BOSS"):
+                        game.process_turn("Trigger Boss") # Needs implementation in game loop or just direct
+                        # Direct trigger for now:
+                        # Create Boss
+                        from game.bestiary import create_enemy, EnemyTier
+                        boss = create_enemy(game.player.level + 2, tier=EnemyTier.BOSS)
+                        game.current_enemy = boss
+                        game.gamestate.in_combat = True
+                        st.toast(f"BOSS FIGHT: {boss.name}", icon="⚔️")
+                        st.experimental_rerun()
 
         # 2. Quest Log
         with st.expander("📜 Quest Log", expanded=False):

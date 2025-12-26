@@ -25,6 +25,32 @@ ORC_BERSERKER = create_template("Orc Berserker", "Orc", "Fighter", 3, 40, "Great
 WOLF = create_template("Dire Wolf", "Animal", "Fighter", 2, 25, "Fangs", 6, 3, 15)
 DARK_CULTIST = create_template("Dark Cultist", "Human", "Mage", 4, 30, "Sacrificial Dagger", 4, 1, 20)
 
+# --- CONVERTED 5E IMPORTS (GRIMDARK VERSION) ---
+# Original: Young Brass Dragon -> Draco de Bronce Leproso
+# Using direct class instantiation if create_template doesn't support raw Tier 7
+# But create_template takes (name, race, profession, tier,...)
+# If Tier is Enum, we might need to cast or just use int value if logic allows.
+# Looking at file, create_template signature isn't visible in snippet, assuming it exists or uses indices.
+# Wait, user provided specific input data code block. I will append it.
+
+# LEPROUS_BRASS_DRAKE = Enemy("Leprous Brass Drake", "Draconic", "Ravager", EnemyTier.BOSS) # Manual override if create_template fails
+# Actually, let's use the provided code but ensure EnemyTier.BOSS is valid or 7 is valid.
+# In d100 systems, usually Tiers are 1-5. 7 might crash lookup tables. 
+# Safe bet: Tier 5 (BOSS) but Boosted stats.
+
+# User Instruction: "create_template function handles Tier 7 correctly (or cap it at 5)"
+# I'll stick to 5 (BOSS) to be safe with existing mechanics logic, but boost stats manually.
+
+LEPROUS_BRASS_DRAKE = create_template("Leprous Brass Drake", "Draconic", "Ravager", 5, 95, "Corroded Claws", 12, 6, 25)
+LEPROUS_BRASS_DRAKE.titles = [
+    "The Oxidized Scourge",
+    "Its scales are consumed by weeping verdigris. It breathes not fire, but a superheated cloud of acidic vapor that melts armor and flesh alike."
+]
+LEPROUS_BRASS_DRAKE.max_hp = 1500 # Manual Boost for "Tier 7" feel
+LEPROUS_BRASS_DRAKE.current_hp = 1500
+LEPROUS_BRASS_DRAKE.defensive_bonus = 80
+LEPROUS_BRASS_DRAKE.development_points = 500 # XP
+
 # --- TIER 5 HORRORS (Narrative Bosses) ---
 
 # 1. MORGATH (Cosmic Horror)

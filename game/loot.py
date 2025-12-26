@@ -142,29 +142,34 @@ def _create_loot_item(level: int) -> Item:
     else: rarity = Rarity.LEGENDARY
     
     # 4. Generate Item
-    # 20% Chance for Crafting Material instead of Gear?
-    # 4. Generate Item
-    # 25% Chance for Consumable (New!)
-    if random.random() < 0.25:
-        data = random.choice(CONSUMABLES_DATA)
-        return Consumable(
-            name=data['name'], 
-            description=f"{data['visual_description']} ({data['logical_use']})", 
-            rarity=Rarity.COMMON, 
-            value=data.get('value', 20), 
-            weight=data.get('weight', 0.5),
-            effect_type=data['effect_type'],
-            target_status=data['target_status'],
-            duration=data.get('duration', 0),
-            heal_amount=data.get('heal_amount', 0)
-        )
+    # Roll for Item Type
+    # 40% Consumable (Buffed from 25%)
+    # 20% Crafting Material
+    # 40% Equipment
+    roll_type = random.random()
+    
+    if roll_type < 0.40 and "CONSUMABLES_DATA" in globals():
+         data = random.choice(CONSUMABLES_DATA)
+         return Consumable(
+             name=data["name"],
+             description=f"{data['visual_description']} ({data['logical_use']})",
+             rarity=Rarity.COMMON,
+             value=data["value"],
+             weight=data.get("weight", 0.5),
+             effect_type=data["effect_type"],
+             target_status=data.get("target_status"),
+             duration=data.get("duration", 0),
+             heal_amount=data.get("heal_amount", 0)
+         )
 
-    # 20% Chance for Crafting Material
-    if random.random() < 0.20:
+    elif roll_type < 0.60: # 20% chance for crafting material (0.40 to 0.60)
+        # Crafting Material
+        # For now, we'll use a simple list as MATERIAL_DATA is not defined
         materials = ["Iron Ore", "Leather", "Red Herb", "Water Vial", "Wood"]
         mat_name = random.choice(materials)
         return Item(name=mat_name, description="Crafting material.", rarity=Rarity.COMMON, value=2, weight=0.5)
-    
+             
+    # Fallback to Gear (Weapon/Armor)
     # 3. Type Selection
     if rarity == Rarity.LEGENDARY:
         # High chance to pick from the specific Legendary Arsenal

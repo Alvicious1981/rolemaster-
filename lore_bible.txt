@@ -1,0 +1,103 @@
+=== LORE BIBLE ===
+Generated from Game Data
+
+--- BESTIARY ---
+
+[Enemy] Goblin Warrior
+
+[Enemy] Dire Wolf
+
+[Enemy] Orc Berserker
+
+[Enemy] Dark Cultist
+
+[Enemy] Crimson Weaver
+Flavor: "The Blood-Silk Architect"
+Flavor: "A nightmarish arachnid that constructs webs from the extracted veins of its prey. It waits in the center of a pulsating red labyrinth."
+Intro: "The air grows thick with the copper scent of blood. Sticky red threads cover the walls, pulsing rhythmically."
+
+[Enemy] Corpse Amalgam
+Flavor: "The Screaming Legion"
+Flavor: "A rolling mound of fused flesh, rotting limbs, and weeping faces. Every strike silences a voice, but another screams louder."
+Intro: "A cacophony of screams echoes before you see it. A grotesque ball of limbs rolls into view."
+
+[Enemy] Void Sentinel
+Flavor: "Warden of the Empty Dark"
+Flavor: "Towering animate armor filled not with a body, but with the freezing vacuum of space. Looking into its visor invites madness."
+Intro: "Heavy metallic footsteps shake the ground. The temperature drops to absolute zero nearby."
+
+[Enemy] Rotting Colossus
+Flavor: "Herald of Decay"
+Flavor: "A hulking giant whose flesh bloats with pressurized rot. Toxic fumes leak from its pores, choking all life nearby."
+Intro: "Flies swarm in a dark cloud. A massive shape stumbles forward, dripping virulent sludge."
+
+[Enemy] Whispering Shade
+Flavor: "The Mirror of Ruin"
+Flavor: "A flickering shadow that assumes the twisted visage of its observer. It whispers your past failures as it reaches for your throat."
+Intro: "Your shadow detaches itself from the floor and stands up, smiling with a mouth full of needles."
+
+[Enemy] Morgath, el Devorador de Soles
+Flavor: "Heraldo del Eclipse Eterno"
+Intro: "La luz de la habitación se atenúa hasta extinguirse. Un frío sepulcral te invade. De la oscuridad emerge una figura colosal, su boca es un abismo sin fin donde brillan, mortecinas, las luces de estrellas consumidas."
+
+[Enemy] Ik'Thal, el Arquitecto de Carne
+Flavor: "Soberano de la Amalgama"
+Intro: "Escuchas un sonido húmedo, como miles de cuerpos chocando. Ante ti se alza una torre grotesca de extremidades humanas y rostros que gritan al unísono. Ik'Thal no tiene forma propia; él es todos los que ha consumido."
+
+[Enemy] La Dama del Velo de Ceniza
+Flavor: "Lágrima Final del Reino Caído"
+Intro: "El suelo está cubierto de polvo gris. Una figura esbelta flota en silencio, vestida con harapos que alguna vez fueron seda real. No puedes ver su rostro, solo el velo que respira como si tuviera vida propia."
+
+--- LEGENDARY ARSENAL ---
+
+[Legendary] Elegía del Astrónomo Ciego
+Description: Un espadón de hierro meteórico que absorbe la luz. Runas pulsan como un corazón moribundo.
+Lore: "Se dice que fue forjada con los restos de una estrella que se negó a morir. Su creador, un astrónomo enloquecido, se arrancó los ojos para no ver nada más que la oscuridad del vacío que el arma prometía."
+Effect: Void Damage (Chance to Blind)
+
+[Legendary] Colmillo de la Madre de la Plaga
+Description: Daga de hueso poroso que supura un líquido negro. Se escuchan zumbidos de moscas.
+Lore: "Fragmento extraído del cadáver de la primera bestia enferma. Quienes la empuñan dicen escuchar zumbidos de moscas dentro de sus cabezas, susurrando secretos de putrefacción."
+Effect: Toxic Exploding Poison
+
+[Legendary] Martillo del Penitente Silencioso
+Description: Masa con una jaula oxidada que contiene un cráneo gritando en silencio.
+Lore: "Perteneció a un inquisidor que juró purgar el pecado a través del dolor. Al final, se dio cuenta de que él era el mayor pecador y se encerró a sí mismo en su propia arma."
+Effect: Stuns on Crit (Drains Sanity)
+
+[Legendary] Látigo de Vértebras de Santo
+Description: Látigo de vértebras humanas y tendones plateados. Suena como huesos rotos.
+Lore: "Reliquia blasfema construida con la columna vertebral de un santo. Su martirio no trajo salvación, solo una agonía eterna que ahora sirve como herramienta de castigo."
+Effect: High Bleed & Reach
+
+[Legendary] Bastón de la Llama Fatuus
+Description: Rama carbonizada con una llama que congela el aire.
+Lore: "Encontrado en las ruinas de una ciudad consumida por fuego frío. Canaliza las almas de aquellos que murieron sin saber que estaban muertos."
+Effect: Frost/Soul Damage (Reduces Res)
+
+--- CONSUMABLES ---
+
+[Item] Musgo de Coagulación Gris
+Visual: "Musgo seco que huele a hierro. Crece en gargantas de ahorcados."
+Use: Cura Sangrado.
+
+[Item] Médula de Bestia Hervida
+Visual: "Frasco con sustancia gelatinosa que pulsa levemente."
+Use: Cura Debilitado.
+
+[Item] Sales de la Vigilia Eterna
+Visual: "Cristales violetas que emanan vapor irritante."
+Use: Previene Aturdimiento (3 turnos).
+
+[Item] Lágrima de Icor Luminoso
+Visual: "Líquido brillante revelador."
+Use: Cura HP + Ceguera.
+
+--- MAGIC ADJECTIVES ---
+
+[Common] Old, Rusty, Basic, Sturdy, Simple
+[Uncommon] Fine, Sharp, Balanced, Heavy, Polished
+[Rare] Masterwork, Ornate, Savage, Brutal, Glittering
+[Epic] Heroic, Ancient, Runed, Glowing, Ethereal
+[Legendary] Godly, Eternal, Soul-forged, Mythic, Celestial
+

@@ -289,14 +289,14 @@ def apply_race_bonuses(character: Character):
 
 def calculate_max_hp(constitution: int, ranks: int) -> int:
     """
-    Calculates HP based on Con and Body Development ranks.
-    Simple formula: Con/10 + Ranks * D10.
+    Calculates Max HP based on Constitution and Level/Ranks.
+    Formula: Base (20) + (CON * 0.8) + (Ranks * 5)
+    Buffed for survivability.
     """
-    base = constitution // 10
-    hp_from_ranks = ranks * 10
-    # Or strict rolemaster: each rank gives a die roll. We'll use average for stability or max.
-    # Let's use fixed value per rank for simplicity in this function, or imply the user rolled.
-    return base + hp_from_ranks
+    base = 20
+    con_bonus = int(constitution * 0.8)
+    rank_bonus = ranks * 5
+    return base + con_bonus + rank_bonus
 
 # ==========================================
 # 5. TIME & WEATHER
