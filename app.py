@@ -424,25 +424,29 @@ else:
                 st.write("**Navigation**")
                 c_n1, c_n2, c_n3 = st.columns(3)
                 if c_n2.button("⬆️ North"):
-                    msg = game.try_move(0, -1)
-                    st.session_state.chat_history.append({"role": "assistant", "content": msg})
+                    res = game.try_move(0, -1)
+                    st.session_state.chat_history.append({"role": "assistant", "content": res["text"]})
+                    for n in res["notifications"]: st.toast(n)
                     st.experimental_rerun()
                     
                 c_w, c_c, c_e = st.columns(3)
                 if c_w.button("⬅️ West"):
-                    msg = game.try_move(-1, 0)
-                    st.session_state.chat_history.append({"role": "assistant", "content": msg})
+                    res = game.try_move(-1, 0)
+                    st.session_state.chat_history.append({"role": "assistant", "content": res["text"]})
+                    for n in res["notifications"]: st.toast(n)
                     st.experimental_rerun()
                 
                 if c_e.button("➡️ East"):
-                    msg = game.try_move(1, 0)
-                    st.session_state.chat_history.append({"role": "assistant", "content": msg})
+                    res = game.try_move(1, 0)
+                    st.session_state.chat_history.append({"role": "assistant", "content": res["text"]})
+                    for n in res["notifications"]: st.toast(n)
                     st.experimental_rerun()
                     
                 c_s1, c_s2, c_s3 = st.columns(3)
                 if c_s2.button("⬇️ South"):
-                    msg = game.try_move(0, 1)
-                    st.session_state.chat_history.append({"role": "assistant", "content": msg})
+                    res = game.try_move(0, 1)
+                    st.session_state.chat_history.append({"role": "assistant", "content": res["text"]})
+                    for n in res["notifications"]: st.toast(n)
                     st.experimental_rerun()
                 
                 st.caption(f"Location: {game.gamestate.player_x}, {game.gamestate.player_y}")

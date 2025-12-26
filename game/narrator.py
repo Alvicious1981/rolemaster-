@@ -145,9 +145,16 @@ class GameLoop:
         # Temp opponent
         self.current_enemy: Optional[Character] = None
 
-    def try_move(self, dx: int, dy: int) -> str:
-        """Attempts to move the player and returns a message."""
-        if not self.gamestate.world_map: return "No Map Loaded!"
+    def try_move(self, dx: int, dy: int) -> Dict[str, Any]:
+        """Attempts to move the player and returns output dict."""
+        output = {
+            "text": "",
+            "notifications": []
+        }
+        
+        if not self.gamestate.world_map: 
+            output["text"] = "No Map Loaded!"
+            return output
         
         nx = self.gamestate.player_x + dx
         ny = self.gamestate.player_y + dy
@@ -169,12 +176,18 @@ class GameLoop:
                  self.current_enemy = get_random_monster(self.player.level)
                  if self.current_enemy.tier in [EnemyTier.ELITE, EnemyTier.BOSS]:
                      intro = self.narrator.narrate_boss_intro(self.current_enemy)
-                     return f"You moved to {tile.type.value}.\n⚠️ **{self.current_enemy.name}** ambushes you!\n*{intro}*"
-                 return f"You moved to {tile.type.value}. A **{self.current_enemy.name}** attacks!"
+                     output["text"] = f"You moved to {tile.type.value}.\n⚠️ **{self.current_enemy.name}** ambushes you!\n*{intro}*"
+                     output["notifications"].append(f"⚠️ {self.current_enemy.tier.value} Encounter!")
+                     return output
+                 
+                 output["text"] = f"You moved to {tile.type.value}. A **{self.current_enemy.name}** attacks!"
+                 return output
             
-            return f"You travel to the {tile.type.value}."
+            output["text"] = f"You travel to the {tile.type.value}."
+            return output
             
-        return "You cannot go that way."
+        output["text"] = "You cannot go that way."
+        return output
 
     def process_turn(self, user_input: str) -> Dict[str, Any]:
         """Main Orchestration method."""
@@ -237,45 +250,57 @@ class GameLoop:
                 quest_msgs = QuestManager.check_kill(self.gamestate, self.current_enemy.name)
                 output["notifications"].extend(quest_msgs)
 
-                # Loot
-            # 0. Gold
-            from game.loot import generate_gold_drop
-            gold = generate_gold_drop(self.current_enemy.level)
-            self.player.gold += gold
-            output["notifications"].append(f"💰 Found {gold} Gold!")
-            
-            # 1. Standard Loot
-            drops = generate_loot(self.current_enemy.level)
-            
-            # 2. Boss Specific Loot
-            from game.loot import generate_boss_loot
-            if self.current_enemy.tier == EnemyTier.BOSS:
-                boss_drops = generate_boss_loot(self.current_enemy.name)
-                drops.extend(boss_drops)
-
-            if drops:
-                loot_lines = []
-                for item in drops:
-                    # Loot Juice formatting
-                    color = "#ffffff"
-                    icon = "⬜"
-                    if item.rarity == Rarity.UNCOMMON: color, icon = "#1eff00", "🟩"
-                    if item.rarity == Rarity.RARE: color, icon = "#0070dd", "🟦"
-                    if item.rarity == Rarity.EPIC: color, icon = "#a335ee", "🟪"
-                    if item.rarity == Rarity.LEGENDARY: color, icon = "#ff8000", "🟧"
-                    
-                    loot_lines.append(f"<span style='color:{color}'>{icon} <b>{item.name}</b></span>")
-                    
-                    # Legendary Trigger
-                    if item.rarity in [Rarity.EPIC, Rarity.LEGENDARY]:
-                        lore = self.narrator.narrate_legendary_find(item)
-                        output["text"] += f"\n\n📜 *{lore}*"
-                        output["notifications"].append(f"🌟 Legendary Loot Found!")
-                            
-                    loot_str = "<br>".join(loot_lines)
-                    output["text"] += f"\n\n**Loot Dropped:**\n{loot_str}"
-                    self.player.inventory.extend(drops)
+                # Loot & XP
+                # 0. Gold
+                from game.loot import generate_gold_drop
+                gold = generate_gold_drop(self.current_enemy.level)
+                self.player.gold += gold
+                output["notifications"].append(f"💰 Found {gold} Gold!")
                 
+                # 0.5 XP
+                xp_gain = self.current_enemy.level * 15
+                if self.current_enemy.tier == EnemyTier.ELITE: xp_gain *= 2
+                if self.current_enemy.tier == EnemyTier.BOSS: xp_gain *= 5
+                
+                leveled = mechanics.award_xp(self.player, xp_gain)
+                output["notifications"].append(f"✨ Gained {xp_gain} XP")
+                if leveled:
+                     output["notifications"].append(f"🆙 LEVEL UP! You are now Level {self.player.level}!")
+                
+                # 1. Standard Loot
+                drops = generate_loot(self.current_enemy.level)
+                
+                # 2. Boss Specific Loot
+                from game.loot import generate_boss_loot
+                if self.current_enemy.tier == EnemyTier.BOSS:
+                    boss_drops = generate_boss_loot(self.current_enemy.name)
+                    drops.extend(boss_drops)
+
+                if drops:
+                    from game.models import Rarity
+                    loot_lines = []
+                    for item in drops:
+                        # Loot Juice formatting
+                        color = "#ffffff"
+                        if item.rarity.value == "Legendary": color = "#ff8000"
+                        elif item.rarity.value == "Epic": color = "#a335ee"
+                        elif item.rarity.value == "Rare": color = "#0070dd"
+                        elif item.rarity.value == "Uncommon": color = "#1eff00"
+                        
+                        self.player.inventory.append(item)
+                        
+                        # TOAST for items
+                        if item.rarity in [Rarity.EPIC, Rarity.LEGENDARY]:
+                             output["notifications"].append(f"🌟 {item.rarity.value} Find: {item.name}")
+                             lore = self.narrator.narrate_legendary_find(item)
+                             loot_lines.append(f"- <span style='color:{color}'><b>{item.name}</b></span>\n  *{lore}*")
+                        else:
+                             output["notifications"].append(f"🎁 Found: {item.name}")
+                             loot_lines.append(f"- <span style='color:{color}'>{item.name}</span>")
+                    
+                    output["text"] += "\n\n**Loot Dropped:**\n" + "\n".join(loot_lines)
+                
+                # Remove enemy
                 self.current_enemy = None
         
         else:
